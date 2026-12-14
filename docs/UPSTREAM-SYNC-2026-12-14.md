@@ -78,26 +78,46 @@ here as an accepted risk.
 What is accepted:
 - `approvals.mode: off`, so a request runs tools without a prompt.
 - The model runs through `claude_bridge.py` as `claude -p --permission-mode bypassPermissions` for JP. The process is
-  user `jp`, and jp has passwordless sudo, so a request from JP can do anything JP can at a terminal.
+  user `jp`, and jp has passwordless sudo, so a run started by JP can do anything JP can at a terminal, with nobody
+  confirming each step.
+- **Indirect prompt injection.** A run JP starts may read content nobody vetted: web pages, Slack messages it fetches,
+  files, repositories. That content can steer privileged tool calls JP did not intend, by someone who is not
+  allowlisted. Nothing in this deployment stops that, and it is accepted with the rest.
 
-What bounds it (read 2026-12-14):
+Entry gates (they limit who can START a run; they do not contain a run once started):
 - `SLACK_ALLOWED_USERS` holds one user, JP. There is no allow-all and no `allow_bots`. `unauthorized_dm_behavior` is
   ignore and the pairing stores are empty.
-- Slack has `require_mention`, and the gateway has no listening socket.
+- Slack has `require_mention`. The gateway has no listening socket, which removes one inbound surface. It does not
+  stop outbound traffic, so it does not stop exfiltration.
 - The one guest seen, Cassandra, is not allowlisted. The bridge's guest path is `dontAsk` and limited to WebSearch,
-  WebFetch and `Bash(ask add:*)`.
-- Usage over the last 30 days: 14 sessions and 53 turns, all JP's. hermes recorded 0 tool calls (three instruments).
+  WebFetch and `Bash(ask add:*)`. This restricts guests only, never JP's runs.
 
-What would reopen it: a second allowlisted user, `allow_bots`, a listener, a third-party plugin, or a change to the
-bridge's guest path. Any of these goes back to Sen and JP before it ships.
+Containment of a started run: none beyond what JP has at a terminal. There is no sandbox, no egress filter and no
+privilege drop.
+
+Observability, which is not a bound (read 2026-12-14):
+- Over the last 30 days there were 14 sessions and 53 turns, all JP's.
+- hermes recorded 0 tool calls, on three instruments. Those instruments see hermes's own tools, not the tool calls
+  made inside the bridge's `claude -p` subprocess. Bridge-side execution is **not currently observable**: 48 of the
+  last 50 bridge session ids have no transcript under `~/.claude/projects` (tracked as Flow 7a2e0621, which persists
+  them and adds a check).
+
+What would reopen it (any of these goes back to Sen and JP before it ships):
+- a change to who can start a run: the allowlist, pairing, `allow_bots`, authentication, or a second platform;
+- a listener or a new inbound surface;
+- a change to the bridge, the tools it enables, its permission mode, its runtime user or that user's sudo;
+- access to materially new secrets or systems;
+- a new workflow that reads untrusted content on a schedule or by default, such as repositories controlled by
+  others (see open item 4) or a third-party plugin (see open item 3).
 
 ## Open items (owner realmwatch)
 
 1. Point the deployment at the `familiar-pin` branch instead of a detached tag. Today `src` sits at a commit that
    `main` does not contain, so a future backport has nowhere to land. This is a deploy change, so it goes through the
    normal PR + review.
-2. `approvals.mode: off`: **accepted risk** (see the section below). Not an open item; kept here so the numbering
-   holds.
+2. Closed 2026-12-14: `approvals.mode: off` is recorded as an
+   [accepted risk](#accepted-risk-no-approval-prompt-full-permissions-for-jp-2026-12-14) (above). The item stays
+   here, closed, so the numbering holds.
 3. GHSA-rfch: find the fix commit in v0.23.3..v0.23.4 and judge whether it backports. Until then, no third-party
    plugins.
 4. #130661 (git filter programs): backport if the gateway agent starts working in repos others control.
