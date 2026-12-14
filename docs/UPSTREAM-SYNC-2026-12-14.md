@@ -1,5 +1,7 @@
 # Upstream sync policy and release triage (2026-12-14)
 
+fork-drift: pinned at f97608f178 (v2026.9.24); security-only picks triaged from upstream releases.
+
 Owner: **realmwatch lane** (Sen's fork-owner ruling, 2026-12-14 14:13). Upstream: `NousResearch/hermes-agent`.
 
 ## Policy
