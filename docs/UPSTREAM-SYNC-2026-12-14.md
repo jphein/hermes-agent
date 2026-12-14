@@ -70,14 +70,34 @@ section.
 **Result:** no cherry-pick needed today. One advisory affects the pin and is mitigated by configuration (GHSA-rfch). One
 fix is a low-priority backport candidate (#130661).
 
+## Accepted risk: no approval prompt, full permissions for JP (2026-12-14)
+
+JP's words, relayed by Sen at 14:22 on 2026-12-14: **"Full, same as here."** Sen's ruling: keep it as is, record it
+here as an accepted risk.
+
+What is accepted:
+- `approvals.mode: off`, so a request runs tools without a prompt.
+- The model runs through `claude_bridge.py` as `claude -p --permission-mode bypassPermissions` for JP. The process is
+  user `jp`, and jp has passwordless sudo, so a request from JP can do anything JP can at a terminal.
+
+What bounds it (read 2026-12-14):
+- `SLACK_ALLOWED_USERS` holds one user, JP. There is no allow-all and no `allow_bots`. `unauthorized_dm_behavior` is
+  ignore and the pairing stores are empty.
+- Slack has `require_mention`, and the gateway has no listening socket.
+- The one guest seen, Cassandra, is not allowlisted. The bridge's guest path is `dontAsk` and limited to WebSearch,
+  WebFetch and `Bash(ask add:*)`.
+- Usage over the last 30 days: 14 sessions and 53 turns, all JP's. hermes recorded 0 tool calls (three instruments).
+
+What would reopen it: a second allowlisted user, `allow_bots`, a listener, a third-party plugin, or a change to the
+bridge's guest path. Any of these goes back to Sen and JP before it ships.
+
 ## Open items (owner realmwatch)
 
 1. Point the deployment at the `familiar-pin` branch instead of a detached tag. Today `src` sits at a commit that
    `main` does not contain, so a future backport has nowhere to land. This is a deploy change, so it goes through the
    normal PR + review.
-2. `approvals.mode: off` means any allowed Slack user's request runs commands without a prompt. That is a deliberate
-   setting, not a bug, but it is the biggest single factor in this surface. It is noted here for the record; changing
-   it is Sen's or JP's call.
+2. `approvals.mode: off`: **accepted risk** (see the section below). Not an open item; kept here so the numbering
+   holds.
 3. GHSA-rfch: find the fix commit in v0.23.3..v0.23.4 and judge whether it backports. Until then, no third-party
    plugins.
 4. #130661 (git filter programs): backport if the gateway agent starts working in repos others control.
