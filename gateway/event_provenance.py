@@ -13,7 +13,7 @@ from collections import OrderedDict
 _MAX = 512
 _LIMIT = 40  # Slack ids and ts are short; anything longer is not stored (bounds the bytes, not only the entries)
 _lock = threading.Lock()
-_seen: "OrderedDict[tuple[str, str], tuple[str, str, bool]]" = OrderedDict()
+_seen: "OrderedDict[tuple[str, str, str], tuple[str, str, bool]]" = OrderedDict()
 
 
 def _id(value) -> str:
@@ -21,12 +21,12 @@ def _id(value) -> str:
     return v if len(v) <= _LIMIT else ""
 
 
-def record(event: dict) -> tuple[str, str, bool] | None:
+def record(event: dict, team: str = "") -> tuple[str, str, bool] | None:
     """Remember (app_id, bot_profile id, has client_msg_id) for this event, keyed by (channel, ts); None without both."""
     if not isinstance(event, dict):
         return None
-    key = (_id(event.get("channel")), _id(event.get("ts")))
-    if not all(key):
+    key = (_id(team), _id(event.get("channel")), _id(event.get("ts")))
+    if not all(key[1:]):
         return None
     profile = event.get("bot_profile")
     ids = (_id(event.get("app_id")),
@@ -41,6 +41,9 @@ def record(event: dict) -> tuple[str, str, bool] | None:
 
 
 def lookup(channel: str, ts: str) -> tuple[str, str, bool] | None:
-    """The ids recorded for a message in a channel, or None."""
+    """The ids recorded for a message in a channel, or None. The sender_id plugin has no workspace id, so when two
+    workspaces recorded the same (channel, ts) the answer is ambiguous and None (the bridge then fails closed)."""
+    c, t = _id(channel), _id(ts)
     with _lock:
-        return _seen.get((_id(channel), _id(ts)))
+        found = {v for (_team, ch, tt), v in _seen.items() if ch == c and tt == t}
+    return found.pop() if len(found) == 1 else None

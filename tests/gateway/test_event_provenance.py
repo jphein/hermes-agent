@@ -43,3 +43,11 @@ def test_same_ts_in_two_channels_never_collides():
 def test_overlong_fields_are_not_stored():
     assert ep.record({"channel": "D1", "ts": "6.6", "app_id": "A" * 500}) == ("", "", False)
     assert ep.record({"channel": "D1", "ts": "7" * 500, "app_id": "A1"}) is None
+
+
+def test_same_channel_and_ts_in_two_workspaces_is_ambiguous_not_misattributed():
+    ep.record({"channel": "D1", "ts": "8.8", "app_id": "A1"}, team="T1")
+    ep.record({"channel": "D1", "ts": "8.8", "client_msg_id": "x"}, team="T2")
+    assert ep.lookup("D1", "8.8") is None
+    ep.record({"channel": "D1", "ts": "8.9", "app_id": "A1"}, team="T1")
+    assert ep.lookup("D1", "8.9") == ("A1", "", False)
