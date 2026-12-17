@@ -11,34 +11,36 @@ import threading
 from collections import OrderedDict
 
 _MAX = 512
+_LIMIT = 40  # Slack ids and ts are short; anything longer is not stored (bounds the bytes, not only the entries)
 _lock = threading.Lock()
-_seen: "OrderedDict[str, tuple[str, str, bool]]" = OrderedDict()
+_seen: "OrderedDict[tuple[str, str], tuple[str, str, bool]]" = OrderedDict()
 
 
 def _id(value) -> str:
-    return value.strip() if isinstance(value, str) else ""
+    v = value.strip() if isinstance(value, str) else ""
+    return v if len(v) <= _LIMIT else ""
 
 
 def record(event: dict) -> tuple[str, str, bool] | None:
-    """Remember (app_id, bot_profile id, has client_msg_id) for this event's ts; None when there is no ts."""
+    """Remember (app_id, bot_profile id, has client_msg_id) for this event, keyed by (channel, ts); None without both."""
     if not isinstance(event, dict):
         return None
-    ts = _id(event.get("ts"))
-    if not ts:
+    key = (_id(event.get("channel")), _id(event.get("ts")))
+    if not all(key):
         return None
     profile = event.get("bot_profile")
     ids = (_id(event.get("app_id")),
            _id(profile.get("id")) if isinstance(profile, dict) else "",
            bool(_id(event.get("client_msg_id"))))
     with _lock:
-        _seen[ts] = ids
-        _seen.move_to_end(ts)
+        _seen[key] = ids
+        _seen.move_to_end(key)
         while len(_seen) > _MAX:
             _seen.popitem(last=False)
     return ids
 
 
-def lookup(ts: str) -> tuple[str, str, bool] | None:
-    """The ids recorded for a message ts, or None."""
+def lookup(channel: str, ts: str) -> tuple[str, str, bool] | None:
+    """The ids recorded for a message in a channel, or None."""
     with _lock:
-        return _seen.get(_id(ts))
+        return _seen.get((_id(channel), _id(ts)))

@@ -4362,12 +4362,13 @@ class SlackAdapter(BasePlatformAdapter):
                 event.get("user", "") or "", event.get("bot_id", "") or "",
                 (_bot_profile.get("name") if isinstance(_bot_profile, dict) else "") or "",
                 event.get("channel", ""), event.get("ts", ""), event.get("thread_ts", ""))
-        # Duet relay (plan row a388ee55): remember who posted (ids only) before any filter can drop the event.
-        event_provenance.record(event)
         if event.get("subtype") == "message_changed":
             event = self._normalize_changed_message(event)
             if event is None:
                 return None
+        # Duet relay (plan row a388ee55): remember who posted (ids only) before any filter can drop the event; after
+        # normalisation, so an edit is recorded under the edited message's own ts and poster fields.
+        event_provenance.record(event)
         # Socket Mode redelivers after reconnects. Scope by workspace: ts is only unique per team.
         # Dedup: Slack Socket Mode can redeliver events after reconnects (#4777) Scope the dedup id by
         # workspace: Slack event ts values are only unique within one workspace, so two teams' events with

@@ -18,4 +18,4 @@ def test_prefilter_records_ids_even_when_the_bot_filter_drops_the_event():
     a._drop_bot_sender = drop
     ev = {"type": "message", "ts": "77.7", "user": "U04GRDBE2UC", "channel": "D0C8BVCDCP8", "app_id": "A0CLAUDE"}
     assert asyncio.run(a._prefilter_inbound(ev, None)) is None
-    assert ep.lookup("77.7") == ("A0CLAUDE", "", False)
+    assert ep.lookup("D0C8BVCDCP8", "77.7") == ("A0CLAUDE", "", False)

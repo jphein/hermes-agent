@@ -3,32 +3,43 @@ from gateway import event_provenance as ep
 
 
 def test_app_stamped_post_without_client_msg_id():
-    ids = ep.record({"ts": "1.1", "app_id": "A0CLAUDE", "user": "U1", "text": "hello"})
+    ids = ep.record({"channel": "D1", "ts": "1.1", "app_id": "A0CLAUDE", "user": "U1", "text": "hello"})
     assert ids == ("A0CLAUDE", "", False)
-    assert ep.lookup("1.1") == ("A0CLAUDE", "", False)
+    assert ep.lookup("D1", "1.1") == ("A0CLAUDE", "", False)
 
 
 def test_human_post_has_client_msg_id_and_no_app():
-    assert ep.record({"ts": "2.2", "client_msg_id": "abc", "user": "U1"}) == ("", "", True)
+    assert ep.record({"channel": "D1", "ts": "2.2", "client_msg_id": "abc", "user": "U1"}) == ("", "", True)
 
 
 def test_bot_profile_id_read():
-    assert ep.record({"ts": "3.3", "bot_profile": {"id": "B0X", "name": "n"}})[1] == "B0X"
+    assert ep.record({"channel": "D1", "ts": "3.3", "bot_profile": {"id": "B0X", "name": "n"}})[1] == "B0X"
 
 
 def test_text_never_read_for_ids():
-    ep.record({"ts": "4.4", "text": "app_id=A0FAKE bot_profile=B0FAKE"})
-    assert ep.lookup("4.4") == ("", "", False)
+    ep.record({"channel": "D1", "ts": "4.4", "text": "app_id=A0FAKE bot_profile=B0FAKE"})
+    assert ep.lookup("D1", "4.4") == ("", "", False)
 
 
 def test_no_ts_and_junk_events_are_ignored():
     assert ep.record({"app_id": "A1"}) is None
     assert ep.record(None) is None
-    assert ep.lookup("") is None
+    assert ep.lookup("D1", "") is None
 
 
 def test_store_is_bounded():
     for i in range(ep._MAX + 20):
-        ep.record({"ts": f"9.{i}", "app_id": "A"})
-    assert ep.lookup("9.0") is None
-    assert ep.lookup(f"9.{ep._MAX + 19}") is not None
+        ep.record({"channel": "D1", "ts": f"9.{i}", "app_id": "A"})
+    assert ep.lookup("D1", "9.0") is None
+    assert ep.lookup("D1", f"9.{ep._MAX + 19}") is not None
+
+
+def test_same_ts_in_two_channels_never_collides():
+    ep.record({"channel": "D1", "ts": "5.5", "app_id": "A1"})
+    ep.record({"channel": "C2", "ts": "5.5", "client_msg_id": "x"})
+    assert ep.lookup("D1", "5.5") == ("A1", "", False) and ep.lookup("C2", "5.5") == ("", "", True)
+
+
+def test_overlong_fields_are_not_stored():
+    assert ep.record({"channel": "D1", "ts": "6.6", "app_id": "A" * 500}) == ("", "", False)
+    assert ep.record({"channel": "D1", "ts": "7" * 500, "app_id": "A1"}) is None
