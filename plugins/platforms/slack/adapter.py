@@ -34,6 +34,7 @@ sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
 
 from agent.retry_utils import parse_retry_after_seconds
 from agent.secret_scope import get_secret
+from gateway import event_provenance
 from gateway.config import Platform, PlatformConfig
 from gateway.platforms._shared import (
     apply_yaml_bridge as _apply_yaml_bridge, env_is_connected as _env_is_connected,
@@ -4365,6 +4366,9 @@ class SlackAdapter(BasePlatformAdapter):
             event = self._normalize_changed_message(event)
             if event is None:
                 return None
+        # Duet relay (plan row a388ee55): remember who posted (ids only) before any filter can drop the event; after
+        # normalisation, so an edit is recorded under the edited message's own ts and poster fields.
+        event_provenance.record(event, self._event_team_id(event, payload))
         # Socket Mode redelivers after reconnects. Scope by workspace: ts is only unique per team.
         # Dedup: Slack Socket Mode can redeliver events after reconnects (#4777) Scope the dedup id by
         # workspace: Slack event ts values are only unique within one workspace, so two teams' events with
