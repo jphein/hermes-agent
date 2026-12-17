@@ -45,5 +45,5 @@ def lookup(channel: str, ts: str) -> tuple[str, str, bool] | None:
     workspaces recorded the same (channel, ts) the answer is ambiguous and None (the bridge then fails closed)."""
     c, t = _id(channel), _id(ts)
     with _lock:
-        found = {v for (_team, ch, tt), v in _seen.items() if ch == c and tt == t}
-    return found.pop() if len(found) == 1 else None
+        found = [v for (_team, ch, tt), v in _seen.items() if ch == c and tt == t]
+    return found[0] if len(found) == 1 else None

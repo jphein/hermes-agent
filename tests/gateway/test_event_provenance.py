@@ -51,3 +51,9 @@ def test_same_channel_and_ts_in_two_workspaces_is_ambiguous_not_misattributed():
     assert ep.lookup("D1", "8.8") is None
     ep.record({"channel": "D1", "ts": "8.9", "app_id": "A1"}, team="T1")
     assert ep.lookup("D1", "8.9") == ("A1", "", False)
+
+
+def test_two_workspaces_with_identical_ids_are_still_ambiguous():
+    ep.record({"channel": "D1", "ts": "10.1", "app_id": "A1"}, team="T1")
+    ep.record({"channel": "D1", "ts": "10.1", "app_id": "A1"}, team="T2")
+    assert ep.lookup("D1", "10.1") is None
