@@ -411,6 +411,8 @@ ALIASES: Dict[str, str] = {
 # not in the catalog.
 
 _LABEL_OVERRIDES: Dict[str, str] = {
+    # models.dev renamed this provider "SpaceXSI" (seen 2026-12-15); the picker keeps the name users know.
+    "xai": "xAI",
     "moa": "Mixture of Agents",
     "nous": "Nous Portal",
     "openai-codex": "OpenAI Codex",

@@ -11,6 +11,14 @@ import pytest
 from tools.approval import detect_dangerous_command, detect_hardline_command
 
 
+def _is_gnu_sort() -> bool:
+    try:
+        out = subprocess.run(["sort", "--version"], text=True, capture_output=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "GNU coreutils" in out.splitlines()[0] if out else False
+
+
 @pytest.mark.parametrize(
     ("argv", "stdin", "expected_returncode", "expected_output"),
     [
@@ -49,6 +57,10 @@ def test_real_binaries_execute_leading_dash_program_payload(
     """A PATH marker proves these binaries do not reparse '-program' as an option."""
     if shutil.which(tool) is None or (needs_tty and shutil.which("script") is None):
         pytest.skip(f"{tool} or script is not installed")
+    if tool == "sort" and not _is_gnu_sort():
+        # Ubuntu 26.04 ships uutils' sort, which refuses "-payload-marker" as an unknown option and runs nothing.
+        # The detector models GNU's grammar, so it still flags the command; this pin is about GNU sort only.
+        pytest.skip("sort is not GNU coreutils")
 
     marker = tmp_path / "executed"
     payload = tmp_path / "-payload-marker"
